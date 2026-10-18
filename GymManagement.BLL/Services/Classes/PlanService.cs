@@ -7,23 +7,15 @@ namespace GymManagement.BLL.Services.Classes
 {
     public class PlanService : IPlanService
     {
-        private readonly IGenericReposatory<Plan> _planRepo;
-        private readonly IGenericReposatory<Membership> _membershipRepo;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public PlanService(
-            IGenericReposatory<Plan> planRepo,
-            IGenericReposatory<Membership> membershipRepo
-        )
-        {
-            _planRepo = planRepo;
-            _membershipRepo = membershipRepo;
-        }
+        public PlanService(IUnitOfWork unitOfWork) => _unitOfWork = unitOfWork;
 
         public async Task<IEnumerable<PlanViewModel>> GetAllPlansAsync(
             CancellationToken ct = default
         )
         {
-            var plans = await _planRepo.GetAllAsync(ct: ct);
+            var plans = await _unitOfWork.GetReposatory<Plan>().GetAllAsync(ct: ct);
             if (plans == null)
                 return [];
 
@@ -41,7 +33,7 @@ namespace GymManagement.BLL.Services.Classes
 
         public async Task<PlanViewModel?> GetPlanByIdAsync(int id, CancellationToken ct = default)
         {
-            var plan = await _planRepo.GetByIdAsync(id, ct);
+            var plan = await _unitOfWork.GetReposatory<Plan>().GetByIdAsync(id, ct);
             if (plan == null)
                 return null;
 
@@ -60,14 +52,13 @@ namespace GymManagement.BLL.Services.Classes
             CancellationToken ct = default
         )
         {
-            var plan = await _planRepo.GetByIdAsync(id, ct);
+            var plan = await _unitOfWork.GetReposatory<Plan>().GetByIdAsync(id, ct);
             if (plan == null || !plan.IsActive)
                 return null;
 
-            var hasActiveMemberships = await _membershipRepo.AnyAsync(
-                m => m.PlanId == id && m.EndDate > DateTime.Now,
-                ct
-            );
+            var hasActiveMemberships = await _unitOfWork
+                .GetReposatory<Membership>()
+                .AnyAsync(m => m.PlanId == id && m.EndDate > DateTime.Now, ct);
 
             if (hasActiveMemberships)
                 return null;
@@ -83,14 +74,13 @@ namespace GymManagement.BLL.Services.Classes
 
         public async Task<bool> TogglePlanActivationAsync(int id, CancellationToken ct = default)
         {
-            var plan = await _planRepo.GetByIdAsync(id, ct);
+            var plan = await _unitOfWork.GetReposatory<Plan>().GetByIdAsync(id, ct);
             if (plan == null)
                 return false;
 
-            var hasActiveMemberships = await _membershipRepo.AnyAsync(
-                m => m.PlanId == id && m.EndDate > DateTime.Now,
-                ct
-            );
+            var hasActiveMemberships = await _unitOfWork
+                .GetReposatory<Membership>()
+                .AnyAsync(m => m.PlanId == id && m.EndDate > DateTime.Now, ct);
 
             if (hasActiveMemberships && plan.IsActive)
                 return false;
@@ -98,7 +88,8 @@ namespace GymManagement.BLL.Services.Classes
             plan.IsActive = !plan.IsActive;
             plan.UpdatedAt = DateTime.Now;
 
-            var result = await _planRepo.UpdateAsync(plan, ct);
+            _unitOfWork.GetReposatory<Plan>().Update(plan);
+            var result = await _unitOfWork.SaveChangesAsync(ct);
             return result > 0;
         }
 
@@ -108,14 +99,13 @@ namespace GymManagement.BLL.Services.Classes
             CancellationToken ct = default
         )
         {
-            var plan = await _planRepo.GetByIdAsync(id, ct);
+            var plan = await _unitOfWork.GetReposatory<Plan>().GetByIdAsync(id, ct);
             if (plan == null)
                 return false;
 
-            var hasActiveMemberships = await _membershipRepo.AnyAsync(
-                m => m.PlanId == id && m.EndDate > DateTime.Now,
-                ct
-            );
+            var hasActiveMemberships = await _unitOfWork
+                .GetReposatory<Membership>()
+                .AnyAsync(m => m.PlanId == id && m.EndDate > DateTime.Now, ct);
 
             if (hasActiveMemberships)
                 return false;
@@ -125,7 +115,8 @@ namespace GymManagement.BLL.Services.Classes
             plan.DurationDays = model.DurationDays;
             plan.UpdatedAt = DateTime.Now;
 
-            var result = await _planRepo.UpdateAsync(plan, ct);
+            _unitOfWork.GetReposatory<Plan>().Update(plan);
+            var result = await _unitOfWork.SaveChangesAsync(ct);
             return result > 0;
         }
     }

@@ -7,32 +7,15 @@ namespace GymManagement.BLL.Services.Classes
 {
     public class MemberService : IMemberService
     {
-        private readonly IGenericReposatory<Member> _memberRepo;
-        private readonly IGenericReposatory<Membership> _membershipRepo;
-        private readonly IGenericReposatory<Plan> _planRepo;
-        private readonly IGenericReposatory<HealthRecord> _healthRecordRepo;
-        private readonly IGenericReposatory<Booking> _bookingRepo;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public MemberService(
-            IGenericReposatory<Member> memberRepo,
-            IGenericReposatory<Membership> membershipRepo,
-            IGenericReposatory<Plan> planRepo,
-            IGenericReposatory<HealthRecord> healthRecordRepo,
-            IGenericReposatory<Booking> bookingRepo
-        )
-        {
-            _memberRepo = memberRepo;
-            _membershipRepo = membershipRepo;
-            _planRepo = planRepo;
-            _healthRecordRepo = healthRecordRepo;
-            _bookingRepo = bookingRepo;
-        }
+        public MemberService(IUnitOfWork unitOfWork) => _unitOfWork = unitOfWork;
 
         public async Task<IEnumerable<MemberViewModel>> GetAllMembersAsync(
             CancellationToken ct = default
         )
         {
-            var members = await _memberRepo.GetAllAsync(ct: ct);
+            var members = await _unitOfWork.GetReposatory<Member>().GetAllAsync(ct: ct);
 
             if (members == null)
                 return [];
@@ -54,12 +37,14 @@ namespace GymManagement.BLL.Services.Classes
             CancellationToken ct = default
         )
         {
-            bool emailExists = await _memberRepo.AnyAsync(
+            var memberRepo = _unitOfWork.GetReposatory<Member>();
+
+            bool emailExists = await memberRepo.AnyAsync(
                 m => m.Email == createMemberViewModel.Email,
                 ct
             );
 
-            bool phoneExists = await _memberRepo.AnyAsync(
+            bool phoneExists = await memberRepo.AnyAsync(
                 m => m.Phone == createMemberViewModel.Phone,
                 ct
             );
@@ -88,7 +73,8 @@ namespace GymManagement.BLL.Services.Classes
                     Note = createMemberViewModel.HealthRecordViewModel.Note,
                 },
             };
-            var result = await _memberRepo.AddAsync(member, ct);
+            memberRepo.Add(member);
+            var result = await _unitOfWork.SaveChangesAsync(ct);
             return result > 0;
         }
 
@@ -97,7 +83,7 @@ namespace GymManagement.BLL.Services.Classes
             CancellationToken ct = default
         )
         {
-            var member = await _memberRepo.GetByIdAsync(id, ct);
+            var member = await _unitOfWork.GetReposatory<Member>().GetByIdAsync(id, ct);
 
             if (member == null)
                 return null;
@@ -115,14 +101,15 @@ namespace GymManagement.BLL.Services.Classes
                     $"{member.Address?.BuildingNumber} - {member.Address?.Street} - {member.Address?.City}",
             };
 
-            var activeMembership = await _membershipRepo.FindFirstOrDefaultAsync(
-                m => m.MemberId == id && m.EndDate > DateTime.Now,
-                ct: ct
-            );
+            var activeMembership = await _unitOfWork
+                .GetReposatory<Membership>()
+                .FindFirstOrDefaultAsync(m => m.MemberId == id && m.EndDate > DateTime.Now, ct: ct);
 
             if (activeMembership != null)
             {
-                var plan = await _planRepo.GetByIdAsync(activeMembership.PlanId, ct);
+                var plan = await _unitOfWork
+                    .GetReposatory<Plan>()
+                    .GetByIdAsync(activeMembership.PlanId, ct);
                 model.PlanName = plan?.Name;
                 model.MembershipStartDate = activeMembership.CreatedAt.ToShortDateString();
                 model.MembershipEndDate = activeMembership.EndDate.ToShortDateString();
@@ -136,10 +123,9 @@ namespace GymManagement.BLL.Services.Classes
             CancellationToken ct = default
         )
         {
-            var record = await _healthRecordRepo.FindFirstOrDefaultAsync(
-                hr => hr.MemberId == memberId,
-                ct: ct
-            );
+            var record = await _unitOfWork
+                .GetReposatory<HealthRecord>()
+                .FindFirstOrDefaultAsync(hr => hr.MemberId == memberId, ct: ct);
 
             if (record == null)
                 return null;
@@ -158,7 +144,7 @@ namespace GymManagement.BLL.Services.Classes
             CancellationToken ct = default
         )
         {
-            var member = await _memberRepo.GetByIdAsync(id);
+            var member = await _unitOfWork.GetReposatory<Member>().GetByIdAsync(id);
             if (member == null)
                 return null;
 
@@ -180,14 +166,16 @@ namespace GymManagement.BLL.Services.Classes
             CancellationToken ct = default
         )
         {
-            var member = await _memberRepo.GetByIdAsync(id, ct);
+            var memberRepo = _unitOfWork.GetReposatory<Member>();
+
+            var member = await memberRepo.GetByIdAsync(id, ct);
             if (member == null)
                 return false;
 
-            bool isEmailExist = await _memberRepo.AnyAsync(m =>
+            bool isEmailExist = await memberRepo.AnyAsync(m =>
                 m.Email == model.Email && m.Id != id
             );
-            bool isPhoneExist = await _memberRepo.AnyAsync(m =>
+            bool isPhoneExist = await memberRepo.AnyAsync(m =>
                 m.Phone == model.Phone && m.Id != id
             );
 
@@ -201,24 +189,25 @@ namespace GymManagement.BLL.Services.Classes
             member.Address.BuildingNumber = model.BuildingNumber;
             member.UpdatedAt = DateTime.Now;
 
-            var result = await _memberRepo.UpdateAsync(member);
+            memberRepo.Update(member);
+            var result = await _unitOfWork.SaveChangesAsync(ct);
             return result > 0;
         }
 
         public async Task<bool> DeleteMemberAsync(int id, CancellationToken ct = default)
         {
-            var member = await _memberRepo.GetByIdAsync(id, ct);
+            var member = await _unitOfWork.GetReposatory<Member>().GetByIdAsync(id, ct);
             if (member == null)
                 return false;
 
-            var hasActiveBookings = await _bookingRepo.AnyAsync(
-                b => b.MemberId == id && b.Session.EndTime > DateTime.Now,
-                ct: ct
-            );
+            var hasActiveBookings = await _unitOfWork
+                .GetReposatory<Booking>()
+                .AnyAsync(b => b.MemberId == id && b.Session.EndTime > DateTime.Now, ct: ct);
             if (hasActiveBookings)
                 return false;
 
-            var result = await _memberRepo.DeleteAsync(member, ct);
+            _unitOfWork.GetReposatory<Member>().Delete(member);
+            var result = await _unitOfWork.SaveChangesAsync(ct);
             return result > 0;
         }
     }

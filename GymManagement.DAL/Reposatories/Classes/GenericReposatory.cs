@@ -16,23 +16,11 @@ namespace GymManagement.DAL.Reposatories.Classes
         public async Task<TEntity?> GetByIdAsync(int id, CancellationToken ct = default) =>
             await _dbContext.Set<TEntity>().FindAsync(id, ct);
 
-        public async Task<int> AddAsync(TEntity entity, CancellationToken ct = default)
-        {
-            _dbContext.Add(entity);
-            return await _dbContext.SaveChangesAsync(ct);
-        }
+        public void Add(TEntity entity) => _dbContext.Add(entity);
 
-        public async Task<int> UpdateAsync(TEntity entity, CancellationToken ct = default)
-        {
-            _dbContext.Update(entity);
-            return await _dbContext.SaveChangesAsync(ct);
-        }
+        public void Update(TEntity entity) => _dbContext.Update(entity);
 
-        public async Task<int> DeleteAsync(TEntity entity, CancellationToken ct = default)
-        {
-            _dbContext.Remove(entity);
-            return await _dbContext.SaveChangesAsync(ct);
-        }
+        public void Delete(TEntity entity) => _dbContext.Remove(entity);
 
         public async Task<IEnumerable<TEntity>> GetAllAsync(
             bool tracking = false,
