@@ -9,7 +9,13 @@ namespace GymManagement.DAL.Reposatories.Classes
         private readonly GymDbContext _dbContext;
         private Dictionary<string, Object> repos = [];
 
-        public UnitOfWork(GymDbContext dbContext) => _dbContext = dbContext;
+        public UnitOfWork(GymDbContext dbContext, ISessionReposatory sessionRepo)
+        {
+            _dbContext = dbContext;
+            SessionRepo = sessionRepo;
+        }
+
+        public ISessionReposatory SessionRepo { get; }
 
         public IGenericReposatory<TEntity> GetReposatory<TEntity>()
             where TEntity : BaseEntity, new()

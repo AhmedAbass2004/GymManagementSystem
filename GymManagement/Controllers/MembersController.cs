@@ -103,7 +103,7 @@ namespace GymManagement.PL.Controllers
             var member = await _memberService.GetMemberDetialsAsync(id, ct);
             if (member == null)
             {
-                TempData["ErrorMassege"] = "Member Is Not Found";
+                TempData["ErrorMessage"] = "Member Is Not Found";
                 return RedirectToAction(nameof(Index));
             }
 

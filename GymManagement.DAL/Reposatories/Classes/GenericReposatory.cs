@@ -53,5 +53,14 @@ namespace GymManagement.DAL.Reposatories.Classes
                 : _dbContext.Set<TEntity>().AsNoTracking();
             return await query.FirstOrDefaultAsync(predicate, ct);
         }
+
+        public async Task<int> CountAsync(
+            Expression<Func<TEntity, bool>>? predicate = null,
+            CancellationToken ct = default
+        )
+        {
+            predicate ??= x => true;
+            return await _dbContext.Set<TEntity>().AsNoTracking().CountAsync(predicate, ct);
+        }
     }
 }

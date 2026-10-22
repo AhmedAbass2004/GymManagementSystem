@@ -8,5 +8,7 @@ namespace GymManagement.DAL.Reposatories.Interfaces
             where TEntity : BaseEntity, new();
 
         Task<int> SaveChangesAsync(CancellationToken ct);
+
+        ISessionReposatory SessionRepo { get; }
     }
 }

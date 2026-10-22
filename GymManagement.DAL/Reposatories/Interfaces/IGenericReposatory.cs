@@ -23,5 +23,10 @@ namespace GymManagement.DAL.Reposatories.Interfaces
             bool tracking = false,
             CancellationToken ct = default
         );
+
+        Task<int> CountAsync(
+            Expression<Func<TEntity, bool>> predicate,
+            CancellationToken ct = default
+        );
     }
 }
