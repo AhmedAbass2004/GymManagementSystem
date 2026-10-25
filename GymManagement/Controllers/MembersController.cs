@@ -1,4 +1,5 @@
-﻿using GymManagement.BLL.Services.Interfaces;
+﻿using GymManagement.BLL.Services.Attachments;
+using GymManagement.BLL.Services.Interfaces;
 using GymManagement.BLL.ViewModels.Members;
 using Microsoft.AspNetCore.Mvc;
 
@@ -7,8 +8,13 @@ namespace GymManagement.PL.Controllers
     public class MembersController : Controller
     {
         private readonly IMemberService _memberService;
+        private readonly IAttachmentService _attachmentService;
 
-        public MembersController(IMemberService memberService) => _memberService = memberService;
+        public MembersController(IMemberService memberService, IAttachmentService attachmentService)
+        {
+            _memberService = memberService;
+            _attachmentService = attachmentService;
+        }
 
         public async Task<IActionResult> Index(CancellationToken ct)
         {
@@ -27,12 +33,11 @@ namespace GymManagement.PL.Controllers
         {
             if (!ModelState.IsValid)
                 return View(nameof(Create), createMemberViewModel);
-            bool result = await _memberService.CreateMemberAsync(createMemberViewModel, ct);
+            var result = await _memberService.CreateMemberAsync(createMemberViewModel, ct);
 
-            if (result)
-                TempData["SuccessMessage"] = "Member created successfully.";
-            else
-                TempData["ErrorMessage"] = "Failed to create member.";
+            TempData[result.success ? "SuccessMessage" : "ErrorMessage"] = result.success
+                ? "Member created successfully."
+                : result.errorMessage;
 
             return RedirectToAction(nameof(Index));
         }
@@ -62,6 +67,21 @@ namespace GymManagement.PL.Controllers
                 return RedirectToAction(nameof(MemberDetails));
             }
             return View(healthRecord);
+        }
+
+        public async Task<IActionResult> GetMemberPhoto(int id, CancellationToken ct)
+        {
+            var member = await _memberService.GetMemberDetialsAsync(id, ct);
+            if (member is null || member.Photo is null)
+                return NotFound();
+
+            var result = _attachmentService.GetFile("MembersPhotos", member.Photo!);
+            if (result.success)
+            {
+                return File(result.value.stream, result.value.contentType);
+            }
+
+            return NotFound();
         }
         #endregion
 
@@ -115,10 +135,9 @@ namespace GymManagement.PL.Controllers
         {
             var result = await _memberService.DeleteMemberAsync(id, ct);
 
-            if (result)
-                TempData["SuccessMessage"] = "Member Is Deleted Successfuly";
-            else
-                TempData["ErrorMessage"] = "Failed To Delete";
+            TempData[result.success ? "SuccessMessage" : "ErrorMessage"] = result.success
+                ? "Member Is Deleted Successfuly"
+                : result.errorMessage;
 
             return RedirectToAction(nameof(Index));
         }

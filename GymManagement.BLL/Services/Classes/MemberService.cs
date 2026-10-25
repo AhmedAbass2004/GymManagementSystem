@@ -1,4 +1,7 @@
-﻿using GymManagement.BLL.Services.Interfaces;
+﻿using AutoMapper;
+using GymManagement.BLL.Common;
+using GymManagement.BLL.Services.Attachments;
+using GymManagement.BLL.Services.Interfaces;
 using GymManagement.BLL.ViewModels.Members;
 using GymManagement.DAL.Models;
 using GymManagement.DAL.Reposatories.Interfaces;
@@ -8,8 +11,20 @@ namespace GymManagement.BLL.Services.Classes
     public class MemberService : IMemberService
     {
         private readonly IUnitOfWork _unitOfWork;
+        private readonly IMapper _mapper;
+        private readonly IAttachmentService _attachmentService;
+        private readonly string _photosFolder = "MembersPhotos";
 
-        public MemberService(IUnitOfWork unitOfWork) => _unitOfWork = unitOfWork;
+        public MemberService(
+            IUnitOfWork unitOfWork,
+            IMapper mapper,
+            IAttachmentService attachmentService
+        )
+        {
+            _unitOfWork = unitOfWork;
+            _mapper = mapper;
+            _attachmentService = attachmentService;
+        }
 
         public async Task<IEnumerable<MemberViewModel>> GetAllMembersAsync(
             CancellationToken ct = default
@@ -32,7 +47,7 @@ namespace GymManagement.BLL.Services.Classes
             return result;
         }
 
-        public async Task<bool> CreateMemberAsync(
+        public async Task<Result> CreateMemberAsync(
             CreateMemberViewModel createMemberViewModel,
             CancellationToken ct = default
         )
@@ -49,33 +64,37 @@ namespace GymManagement.BLL.Services.Classes
                 ct
             );
 
-            if (emailExists || phoneExists)
-                return false;
+            if (emailExists)
+                return Result.Fail("Email already exist");
+            if (phoneExists)
+                return Result.Fail("Phone number already exist");
 
-            var member = new Member
+            var uploadResult = await _attachmentService.UploadAsync(
+                createMemberViewModel.PhotoFile.OpenReadStream(),
+                _photosFolder,
+                createMemberViewModel.PhotoFile.FileName,
+                ct
+            );
+
+            if (!uploadResult.success)
             {
-                Name = createMemberViewModel.Name,
-                Email = createMemberViewModel.Email,
-                Phone = createMemberViewModel.Phone,
-                DateOfBirth = createMemberViewModel.DateOfBirth,
-                Gender = createMemberViewModel.Gender,
-                Address = new Address
-                {
-                    BuildingNumber = createMemberViewModel.BuildingNumber,
-                    City = createMemberViewModel.City,
-                    Street = createMemberViewModel.Street,
-                },
-                HealthRecord = new HealthRecord
-                {
-                    BloodType = createMemberViewModel.HealthRecordViewModel.BloodType,
-                    Height = createMemberViewModel.HealthRecordViewModel.Height,
-                    Weight = createMemberViewModel.HealthRecordViewModel.Weight,
-                    Note = createMemberViewModel.HealthRecordViewModel.Note,
-                },
-            };
+                return Result.Fail(uploadResult.errorMessage!);
+            }
+
+            var storedPhotoName = uploadResult.value;
+
+            var member = _mapper.Map<Member>(createMemberViewModel);
+            member.Photo = storedPhotoName;
+
             memberRepo.Add(member);
             var result = await _unitOfWork.SaveChangesAsync(ct);
-            return result > 0;
+            if (result > 0)
+                return Result.Ok();
+            else
+            {
+                _attachmentService.Delete(_photosFolder, storedPhotoName!);
+                return Result.Fail("Failed to delete user");
+            }
         }
 
         public async Task<MemberViewModel?> GetMemberDetialsAsync(
@@ -194,21 +213,25 @@ namespace GymManagement.BLL.Services.Classes
             return result > 0;
         }
 
-        public async Task<bool> DeleteMemberAsync(int id, CancellationToken ct = default)
+        public async Task<Result> DeleteMemberAsync(int id, CancellationToken ct = default)
         {
             var member = await _unitOfWork.GetReposatory<Member>().GetByIdAsync(id, ct);
             if (member == null)
-                return false;
+                return Result.NotFound("Member is not found");
 
             var hasActiveBookings = await _unitOfWork
                 .GetReposatory<Booking>()
                 .AnyAsync(b => b.MemberId == id && b.Session.EndTime > DateTime.Now, ct: ct);
             if (hasActiveBookings)
-                return false;
+                return Result.Fail("Cannot delete a member with active bookings");
+
+            var deleteResult = _attachmentService.Delete(_photosFolder, member.Photo!);
+            if (!deleteResult.success)
+                return Result.Fail(deleteResult.errorMessage!);
 
             _unitOfWork.GetReposatory<Member>().Delete(member);
             var result = await _unitOfWork.SaveChangesAsync(ct);
-            return result > 0;
+            return result > 0 ? Result.Ok() : Result.Fail("Failed to delete member");
         }
     }
 }

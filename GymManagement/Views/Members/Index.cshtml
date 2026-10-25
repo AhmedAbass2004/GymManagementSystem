@@ -30,8 +30,15 @@
                         <tr>
                             <td>
                                 <span class="avatar">
-                                    <img src=@member.Photo alt="Default Avatar" class="rounded-circle"
-                                         style="width: 40px; height: 40px;" />
+                                            @if (string.IsNullOrWhiteSpace(member.Photo))
+                                            {
+                                                <img src="~/images/logo.jpg" alt="Default Avatar" class="rounded-circle"
+                                                     style="width: 40px; height: 40px;" />
+                                            } 
+                                            else {
+                                                <img src="@Url.Action("GetMemberPhoto", "Members", new {id = member.Id})" alt="Default Avatar" class="rounded-circle"
+                                                     style="width: 40px; height: 40px;" />
+                                                }
                                 </span>
                             </td>
                             <td><span>@member.Name</span></td>

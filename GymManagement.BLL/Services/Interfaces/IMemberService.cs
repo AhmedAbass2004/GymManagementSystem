@@ -1,4 +1,5 @@
-﻿using GymManagement.BLL.ViewModels.Members;
+﻿using GymManagement.BLL.Common;
+using GymManagement.BLL.ViewModels.Members;
 
 namespace GymManagement.BLL.Services.Interfaces
 {
@@ -7,7 +8,7 @@ namespace GymManagement.BLL.Services.Interfaces
         public Task<IEnumerable<MemberViewModel>> GetAllMembersAsync(
             CancellationToken ct = default
         );
-        public Task<bool> CreateMemberAsync(
+        public Task<Result> CreateMemberAsync(
             CreateMemberViewModel createMemberViewModel,
             CancellationToken ct = default
         );
@@ -25,6 +26,6 @@ namespace GymManagement.BLL.Services.Interfaces
             MemberToUpdateViewModel model,
             CancellationToken ct = default
         );
-        public Task<bool> DeleteMemberAsync(int id, CancellationToken ct = default);
+        public Task<Result> DeleteMemberAsync(int id, CancellationToken ct = default);
     }
 }

@@ -1,16 +1,18 @@
 using GymManagement.BLL;
+using GymManagement.BLL.Services.Attachments;
 using GymManagement.BLL.Services.Classes;
 using GymManagement.BLL.Services.Interfaces;
 using GymManagement.DAL.DbContexts;
 using GymManagement.DAL.Reposatories.Classes;
 using GymManagement.DAL.Reposatories.Interfaces;
+using GymManagement.PL;
 using Microsoft.EntityFrameworkCore;
 
 namespace GymManagement
 {
     public class Program
     {
-        public static void Main(string[] args)
+        public static async Task Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
 
@@ -27,9 +29,13 @@ namespace GymManagement
             builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
             builder.Services.AddScoped<ISessionService, SessionService>();
             builder.Services.AddScoped<ISessionReposatory, SessionReposatory>();
+            builder.Services.AddScoped<IHomeService, HomeService>();
             builder.Services.AddAutoMapper(m => m.AddProfile(new MappingProfile()));
+            builder.Services.AddScoped<IAttachmentService, AttachmentService>();
 
             var app = builder.Build();
+
+            await app.SeedDataAsync();
 
             // Configure the HTTP request pipeline.
             if (!app.Environment.IsDevelopment())

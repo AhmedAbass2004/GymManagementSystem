@@ -6,7 +6,7 @@
         <header class="mb-4">
             <h3 class="text-primary-color">Add Member</h3>
         </header>
-        <form asp-controller="Members" asp-action="CreateMember" method="post">
+        <form asp-controller="Members" asp-action="CreateMember" method="post" enctype="multipart/form-data" >
 
             <!-- Step navigation -->
             <ul class="nav nav-tabs mb-4" id="addMemberTabs" role="tablist">
@@ -29,6 +29,24 @@
                         <hr class="mt-2">
                     </div>
                     <div class="row g-3">
+                        <div class="form-group">
+                            <!-- Photo Preview -->
+                            <div class="mt-2">
+                                <img id="photoPreview" src="#" alt="Photo Preview" style="max-width: 200px; display: none" class="img-thumbnail" />
+                            </div>
+                            <label asp-for="PhotoFile" class="form-label">
+                                Profile Photo <span class="text-danger">*</span>
+                            </label>
+                            <input asp-for="PhotoFile"
+                                   type="file"
+                                   class="form-control"
+                                   accept="image/png,image/jpeg,image/gif"
+                                   id="photoInput"
+                                   required />
+                            <span asp-validation-for="PhotoFile" class="text-danger"></span>
+                            <small class="form-text text-muted">Max size: 5MB. Allowed types: PNG, JPG, GIF (Required)</small>
+                        </div>
+
                         <div class="col-12 col-md-6">
                             <label asp-for=@Model.Name class="form-label">Name</label>
                             <input asp-for=@Model.Name class="form-control" />
@@ -93,7 +111,7 @@
 
                         <div class="col-12 col-md-6">
                             <label asp-for=@Model.HealthRecordViewModel.Weight class ="form-label">Weight</label>
-                            <input asp-for=@Model.HealthRecordViewModel.Weight" class="form-control" />
+                            <input asp-for=@Model.HealthRecordViewModel.Weight class="form-control" />
                             <span asp-validation-for="HealthRecordViewModel.Weight" class="text-danger"></span>
 
                         </div>
@@ -141,18 +159,39 @@
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
     <script>
-        // Preview photo before upload
-        document.getElementById('photoInput').addEventListener('change', function (e) {
-            var file = e.target.files[0];
-            if (file) {
-                var reader = new FileReader();
-                reader.onload = function (e) {
-                    var preview = document.getElementById('photoPreview');
-                    preview.src = e.target.result;
-                    preview.style.display = 'block';
-                }
-                reader.readAsDataURL(file);
+        console.log("Photo upload script loaded");
+
+        const photoInput = document.getElementById("photoInput");
+        const preview = document.getElementById("photoPreview");
+
+        photoInput.addEventListener("change", function (event) {
+            console.log("Photo selected");
+
+            const file = event.target.files[0];
+
+            if (!file) {
+                console.log("No file selected");
+                return;
             }
+
+            console.log("Name:", file.name);
+            console.log("Size:", file.size);
+            console.log("Type:", file.type);
+
+            const reader = new FileReader();
+
+            reader.onload = function (event) {
+                console.log("Photo read successfully");
+                preview.src = event.target.result;
+                preview.style.display = "block";
+            };
+
+            reader.onerror = function () {
+                console.error("FileReader failed:", reader.error);
+            };
+
+            reader.readAsDataURL(file);
         });
     </script>
+
 }

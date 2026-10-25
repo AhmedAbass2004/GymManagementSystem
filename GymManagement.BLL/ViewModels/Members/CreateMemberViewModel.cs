@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using GymManagement.DAL.Models;
+using Microsoft.AspNetCore.Http;
 
 namespace GymManagement.BLL.ViewModels.Members
 {
@@ -11,6 +12,10 @@ namespace GymManagement.BLL.ViewModels.Members
             ErrorMessage = "Name can only contain letters and spaces"
         )]
         public string Name { get; set; } = default!;
+
+        [Required(ErrorMessage = "Profile Picture is Required")]
+        [Display(Name = "Profile Picture")]
+        public IFormFile PhotoFile { get; set; } = default!;
 
         [Required(ErrorMessage = "Email Is Required")]
         [EmailAddress(ErrorMessage = "Invalid email format")]
